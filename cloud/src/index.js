@@ -63,7 +63,7 @@ export default {
 
         const conds = ["status = ?"];
         const binds = [status];
-        for (const col of ["category", "color", "gemstone", "stone_shape", "photo_type"]) {
+        for (const col of ["category", "color", "gemstone", "stone_shape", "photo_type", "image_source_type", "parent_code"]) {
           const v = url.searchParams.get(col);
           if (v) { conds.push(`${col} = ?`); binds.push(v); }
         }
@@ -78,7 +78,9 @@ export default {
         binds.push(limit);
 
         const { results } = await env.DB.prepare(
-          `SELECT id, filename, status, category, gemstone, style, photo_type, color, stone_shape, created_at
+          `SELECT id, filename, status, category, gemstone, style, photo_type, color, stone_shape,
+                  parent_code, style_tags, image_source_type, facet_type, metal_color,
+                  metal_material, side_stone_material, source_url, notes, created_at
            FROM photos WHERE ${conds.join(" AND ")} ORDER BY ${order} LIMIT ?`
         ).bind(...binds).all();
         return json({
@@ -281,6 +283,15 @@ export default {
         const style = form.get("style") || null;
         const photoType = form.get("photo_type") || null;
         const stoneShape = form.get("stone_shape") || null;
+        const parentCode = form.get("parent_code") || null;
+        const styleTags = form.get("style_tags") || null;
+        const imageSourceType = form.get("image_source_type") || null;
+        const facetType = form.get("facet_type") || null;
+        const metalColor = form.get("metal_color") || null;
+        const metalMaterial = form.get("metal_material") || null;
+        const sideStoneMaterial = form.get("side_stone_material") || null;
+        const sourceUrl = form.get("source_url") || null;
+        const notes = form.get("notes") || null;
         const uploadedBy = String(form.get("uploaded_by") || "").trim().slice(0, 40) || null;
         const status = uploadedBy ? "personal" : (form.get("status") === "pending" ? "pending" : "kept");
 
@@ -314,9 +325,18 @@ export default {
               `UPDATE photos SET
                  category = COALESCE(category, ?), color = COALESCE(color, ?),
                  gemstone = COALESCE(gemstone, ?), style = COALESCE(style, ?),
-                 photo_type = COALESCE(photo_type, ?), stone_shape = COALESCE(stone_shape, ?)
+                 photo_type = COALESCE(photo_type, ?), stone_shape = COALESCE(stone_shape, ?),
+                 parent_code = COALESCE(parent_code, ?), style_tags = COALESCE(style_tags, ?),
+                 image_source_type = COALESCE(image_source_type, ?), facet_type = COALESCE(facet_type, ?),
+                 metal_color = COALESCE(metal_color, ?), metal_material = COALESCE(metal_material, ?),
+                 side_stone_material = COALESCE(side_stone_material, ?), source_url = COALESCE(source_url, ?),
+                 notes = COALESCE(notes, ?)
                WHERE id = ?`
-            ).bind(category, color, gemstone, style, photoType, stoneShape, dup.id).run();
+            ).bind(
+              category, color, gemstone, style, photoType, stoneShape,
+              parentCode, styleTags, imageSourceType, facetType, metalColor, metalMaterial,
+              sideStoneMaterial, sourceUrl, notes, dup.id
+            ).run();
             skipped.push({ id: dup.id, filename: file.name || "" });
             continue;
           }
@@ -327,12 +347,17 @@ export default {
             httpMetadata: { contentType: file.type || contentTypeFor(ext) },
           });
           const ins = await env.DB.prepare(
-            `INSERT INTO photos (r2_key, filename, status, content_type, file_size, category, color, gemstone, style, photo_type, stone_shape, file_hash, decided_at, uploaded_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO photos (r2_key, filename, status, content_type, file_size, category, color, gemstone,
+               style, photo_type, stone_shape, file_hash, decided_at, uploaded_by,
+               parent_code, style_tags, image_source_type, facet_type, metal_color,
+               metal_material, side_stone_material, source_url, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).bind(
             key, file.name || key, status, file.type || contentTypeFor(ext), buf.byteLength,
             category, color, gemstone, style, photoType, stoneShape, hash,
-            status === "kept" ? new Date().toISOString() : null, uploadedBy
+            status === "kept" ? new Date().toISOString() : null, uploadedBy,
+            parentCode, styleTags, imageSourceType, facetType, metalColor,
+            metalMaterial, sideStoneMaterial, sourceUrl, notes
           ).run();
           const newId = ins.meta.last_row_id;
           added.push({ id: newId, filename: file.name || key });
@@ -349,7 +374,7 @@ export default {
       }
 
       // ── 輕量補欄位：只用檔名比對、純文字 JSON，不用傳整張圖片，拿來補
-      //    category/color/gemstone/style/photo_type/stone_shape 這些本機才有的標籤 ──
+      //    本機才有的標籤（品類/顏色/寶石/風格/圖片類型/形狀/母款/款式特徵/其他細項）──
       if (pathname === "/api/photos/backfill" && request.method === "POST") {
         const body = await request.json().catch(() => ({}));
         const filename = String(body.filename || "").trim();
@@ -360,13 +385,31 @@ export default {
         const style = body.style || null;
         const photoType = body.photo_type || null;
         const stoneShape = body.stone_shape || null;
+        const parentCode = body.parent_code || null;
+        const styleTags = body.style_tags || null;
+        const imageSourceType = body.image_source_type || null;
+        const facetType = body.facet_type || null;
+        const metalColor = body.metal_color || null;
+        const metalMaterial = body.metal_material || null;
+        const sideStoneMaterial = body.side_stone_material || null;
+        const sourceUrl = body.source_url || null;
+        const notes = body.notes || null;
         const r = await env.DB.prepare(
           `UPDATE photos SET
              category = COALESCE(category, ?), color = COALESCE(color, ?),
              gemstone = COALESCE(gemstone, ?), style = COALESCE(style, ?),
-             photo_type = COALESCE(photo_type, ?), stone_shape = COALESCE(stone_shape, ?)
+             photo_type = COALESCE(photo_type, ?), stone_shape = COALESCE(stone_shape, ?),
+             parent_code = COALESCE(parent_code, ?), style_tags = COALESCE(style_tags, ?),
+             image_source_type = COALESCE(image_source_type, ?), facet_type = COALESCE(facet_type, ?),
+             metal_color = COALESCE(metal_color, ?), metal_material = COALESCE(metal_material, ?),
+             side_stone_material = COALESCE(side_stone_material, ?), source_url = COALESCE(source_url, ?),
+             notes = COALESCE(notes, ?)
            WHERE filename = ?`
-        ).bind(category, color, gemstone, style, photoType, stoneShape, filename).run();
+        ).bind(
+          category, color, gemstone, style, photoType, stoneShape,
+          parentCode, styleTags, imageSourceType, facetType, metalColor, metalMaterial,
+          sideStoneMaterial, sourceUrl, notes, filename
+        ).run();
         return json({ updated: r.meta.changes });
       }
 

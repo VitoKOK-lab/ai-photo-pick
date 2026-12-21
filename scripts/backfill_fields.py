@@ -51,7 +51,9 @@ def run(limit=0):
     conn = sqlite3.connect(SQLITE_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        "SELECT filename, category, color, gemstone, style, photo_type, stone_shape "
+        "SELECT filename, category, color, gemstone, style, photo_type, stone_shape, "
+        "parent_code, style_tags, image_source_type, facet_type, metal_color, metal_material, "
+        "side_stone_material, source_url, notes "
         "FROM photos ORDER BY id"
     ).fetchall()
     conn.close()
@@ -72,6 +74,15 @@ def run(limit=0):
             "style": r["style"],
             "photo_type": r["photo_type"],
             "stone_shape": r["stone_shape"],
+            "parent_code": r["parent_code"],
+            "style_tags": r["style_tags"],
+            "image_source_type": r["image_source_type"],
+            "facet_type": r["facet_type"],
+            "metal_color": r["metal_color"],
+            "metal_material": r["metal_material"],
+            "side_stone_material": r["side_stone_material"],
+            "source_url": r["source_url"],
+            "notes": r["notes"],
         })
         if status == 200:
             ok += 1

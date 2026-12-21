@@ -42,6 +42,15 @@ def migrate():
         # 浮水印/他牌文字偵測：NULL=未檢查, 0=乾淨, 1=疑似（有文字/浮水印，待審查刪除）
         ("watermark_flag",               "INTEGER"),
         ("watermark_note",               "TEXT"),
+        # 標籤整理規範新增欄位（2026-12 大改版）
+        ("parent_code",                  "TEXT"),   # 母款編號
+        ("style_tags",                   "TEXT"),   # 款式特徵，逗號分隔
+        ("image_source_type",            "TEXT"),   # 原圖／AI換石示意圖
+        ("facet_type",                   "TEXT"),   # 石面：刻面/蛋面/其他/待確認
+        ("metal_material",               "TEXT"),   # 金屬材質／成色，例如 925銀、18K金
+        ("side_stone_material",          "TEXT"),   # 配石材質
+        ("source_url",                   "TEXT"),   # 原圖來源
+        ("notes",                        "TEXT"),   # 備註
     ]
     for col, typ in missing_cols:
         try:
@@ -49,6 +58,24 @@ def migrate():
             print(f"  + photos.{col}")
         except Exception:
             pass  # already exists
+
+    # 5. 標籤整理規範：把舊標籤改成新規範的用詞（一對一改名，不影響原本分類）
+    relabel = {
+        "category": {"手鏈": "手鍊", "未定": "待確認"},
+        "color": {
+            "紅": "紅色", "粉": "粉紅色", "黃": "黃色", "綠": "綠色",
+            "藍": "藍色", "紫": "紫色", "白": "無色／白色", "彩": "七彩", "未定": "待確認",
+        },
+        "stone_shape": {
+            "梨形": "水滴形", "花形": "其他", "無主石": "其他", "心形": "愛心形",
+            "方形": "正方形", "不規則": "其他", "未定": "待確認",
+        },
+    }
+    for col, mapping in relabel.items():
+        for old, new in mapping.items():
+            cur.execute(f"UPDATE photos SET {col} = ? WHERE {col} = ?", (new, old))
+    cur.execute("UPDATE photos SET photo_type = '白底' WHERE photo_type = '去背'")
+    cur.execute("UPDATE photos SET image_source_type = '原圖' WHERE image_source_type IS NULL")
 
     # 2. 建立所有缺少的資料表（CREATE TABLE IF NOT EXISTS → 安全）
     conn.executescript(SCHEMA)

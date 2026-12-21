@@ -239,7 +239,7 @@ function App() {
   const modeRef = useRef(mode);
   const [filterOptions, setFilterOptions] = useState({ category: [], color: [] });
   const [filters, setFilters] = useState({ category: "", color: "" });
-  const EXCLUDE_VALUES = ["其他", "未定"];
+  const EXCLUDE_VALUES = ["其他", "待確認"];
   const cleanOptions = (arr) => (arr || []).filter((o) => !EXCLUDE_VALUES.includes(o.value));
   const filtersRef = useRef(filters);
 
