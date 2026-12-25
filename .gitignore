@@ -22,6 +22,7 @@ data/02_original/*
 data/03_processed/full/*
 data/03_processed/thumb/*
 data/03_processed/micro/*
+data/cloud_mirror/
 !data/**/.gitkeep
 
 # Logs
